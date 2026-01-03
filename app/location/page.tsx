@@ -29,7 +29,7 @@ interface NearbyGaragesResponse {
 }
 
 const SOCKET_URL = "http://localhost:5050/garage-location";
-const GOOGLE_MAPS_API_KEY = "YAIzaSyB37up2j8JXA-cIFIrMX03yyEkSO2VRLpU";
+const GOOGLE_MAPS_API_KEY = " AIzaSyAhTAUyy86GO2R6TXmOx7Zig0iomKxRC_Q";
 
 export default function NearbyGaragesMap() {
   const mapRef = useRef<HTMLDivElement>(null);

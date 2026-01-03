@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^2.0.2",
+    "@react-oauth/google": "^0.13.4",
+    "axios": "^1.13.2",
     "lucide-react": "^0.554.0",
     "next": "16.0.4",
     "react": "19.2.0",

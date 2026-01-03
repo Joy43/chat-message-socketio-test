@@ -75,7 +75,7 @@ const PrivateChatApp = () => {
   );
 
   const [recipientId, setRecipientId] = useState("");
-  const [apiBaseUrl] = useState("http://localhost:5050");
+  const [apiBaseUrl] = useState("https://jconnect-server.saikat.com.bd");
 
   const user1MessagesEndRef = useRef<HTMLDivElement>(null);
   const user2MessagesEndRef = useRef<HTMLDivElement>(null);
@@ -406,7 +406,7 @@ const PrivateChatApp = () => {
 
       {/* Input */}
       {connected && (
-        <div className="bg-gray-400 border-t p-4">
+        <div className="bg-gray-400 text-red-500 border-t p-4">
           <div className="flex gap-2">
             <input
               type="text"
@@ -438,7 +438,7 @@ const PrivateChatApp = () => {
         {/* Connection Controls */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
           {/* User 1 Connection */}
-          <div className="bg-white p-4 rounded-lg shadow">
+          <div className="bg-white text-blue-600 p-4 rounded-lg shadow">
             <h3 className="font-bold text-lg mb-3 text-blue-600">
               User 1 Connection
             </h3>
@@ -449,7 +449,7 @@ const PrivateChatApp = () => {
                   placeholder="Enter User 1 JWT Token"
                   value={user1Token}
                   onChange={(e) => setUser1Token(e.target.value)}
-                  className="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-blue-600 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <input
                   type="text"
@@ -477,7 +477,7 @@ const PrivateChatApp = () => {
           </div>
 
           {/* User 2 Connection */}
-          <div className="bg-white p-4 rounded-lg shadow">
+          <div className="bg-white text-red-600 p-4 rounded-lg shadow">
             <h3 className="font-bold text-lg mb-3 text-green-600">
               User 2 Connection
             </h3>
@@ -488,7 +488,7 @@ const PrivateChatApp = () => {
                   placeholder="Enter User 2 JWT Token"
                   value={user2Token}
                   onChange={(e) => setUser2Token(e.target.value)}
-                  className="w-full px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-green-500"
+                  className="w-full px-3 py-2 border bg-red-500 text-white rounded focus:outline-none focus:ring-2 focus:ring-green-500"
                 />
                 <button
                   onClick={connectUser2}
