@@ -1,8 +1,3 @@
-/**
- * Firebase Facebook Authentication - React Example
- * This demonstrates how to integrate Facebook login with Firebase
- * and connect it to your NestJS backend
- */
 "use client";
 import { initializeApp } from "firebase/app";
 import {
@@ -11,66 +6,131 @@ import {
   signInWithPopup,
   signOut,
 } from "firebase/auth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 // ==================== Firebase Configuration ====================
 const firebaseConfig = {
-  apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID",
+  apiKey: "AIzaSyCVzZ8BbTEAmPFc0M3BsUrWlqzuzl6kh_w",
+  authDomain: "adel-d2a96.firebaseapp.com",
+  projectId: "adel-d2a96",
+  storageBucket: "adel-d2a96.firebasestorage.app",
+  messagingSenderId: "61854665332",
+  appId: "1:61854665332:web:42d0e1586ab99720addf21",
+  measurementId: "G-6SVLKR00SC",
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const facebookProvider = new FacebookAuthProvider();
+let app;
+let auth;
+let facebookProvider;
 
-// Request additional permissions
-facebookProvider.addScope("email");
-facebookProvider.addScope("public_profile");
+try {
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  facebookProvider = new FacebookAuthProvider();
+  facebookProvider.addScope("email");
+  facebookProvider.addScope("public_profile");
+} catch (error: any) {
+  console.error("Firebase initialization error:", error);
+}
 
 // ==================== API Configuration ====================
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:3000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.naqel.app/api;
+
+// ==================== Secure Storage Helper ====================
+const secureStorage = {
+  data: {} as Record<string, string>,
+  
+  setItem(key: string, value: string) {
+    this.data[key] = value;
+    try {
+      sessionStorage.setItem(key, value);
+    } catch (e) {
+      console.warn("Storage unavailable:", e);
+    }
+  },
+  
+  getItem(key: string): string | null {
+    try {
+      return sessionStorage.getItem(key) || this.data[key] || null;
+    } catch (e) {
+      return this.data[key] || null;
+    }
+  },
+  
+  removeItem(key: string) {
+    delete this.data[key];
+    try {
+      sessionStorage.removeItem(key);
+    } catch (e) {
+      console.warn("Storage unavailable:", e);
+    }
+  },
+  
+  clear() {
+    this.data = {};
+    try {
+      sessionStorage.clear();
+    } catch (e) {
+      console.warn("Storage unavailable:", e);
+    }
+  }
+};
 
 // ==================== Main Component ====================
-const FacebookAuthComponent = () => {
-  const [user, setUser] = useState(null);
+const SecureFacebookAuthComponent = () => {
+  const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [selectedRole, setSelectedRole] = useState("DRIVER"); // or 'SHIPPER'
+  const [error, setError] = useState<string | null>(null);
+  const [selectedRole, setSelectedRole] = useState("DRIVER");
+  const [firebaseReady, setFirebaseReady] = useState(false);
+
+  // Check Firebase initialization and existing session
+  useEffect(() => {
+    if (auth) {
+      setFirebaseReady(true);
+      const storedUser = secureStorage.getItem("user");
+      if (storedUser) {
+        try {
+          setUser(JSON.parse(storedUser));
+        } catch (e) {
+          console.error("Failed to parse stored user:", e);
+          secureStorage.clear();
+        }
+      }
+    } else {
+      setError("Firebase initialization failed. Please check your configuration.");
+    }
+  }, []);
 
   /**
    * Handle Facebook Login with Firebase
    */
   const handleFacebookLogin = async () => {
+    if (!auth || !facebookProvider) {
+      setError("Firebase is not properly initialized. Please refresh the page.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
-      // Step 1: Sign in with Facebook via Firebase
-      console.log("Initiating Facebook login...");
       const result = await signInWithPopup(auth, facebookProvider);
-
-      // Step 2: Get Facebook credential and access token
-      const credential = FacebookAuthProvider.credentialFromResult(result);
-      const accessToken = credential.accessToken;
       const firebaseUser = result.user;
+      
+      const idToken = await firebaseUser.getIdToken();
+      console.log("Firebase authentication successful");
 
-      console.log("Firebase user:", firebaseUser);
-      console.log("Facebook access token obtained");
-
-      // Step 3: Send access token to your backend
+      // Send ID token to backend
       const response = await fetch(`${API_BASE_URL}/auth/facebook-login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        credentials: "include", // Important for cookies
+        credentials: "include",
         body: JSON.stringify({
-          accessToken: accessToken,
+          idToken,
           role: selectedRole,
         }),
       });
@@ -82,40 +142,30 @@ const FacebookAuthComponent = () => {
       }
 
       if (data.success) {
-        // Step 4: Store tokens
-        localStorage.setItem("accessToken", data.data.token.accessToken);
-        localStorage.setItem("refreshToken", data.data.token.refreshToken);
-        localStorage.setItem("firebaseUid", data.data.firebaseUid);
-        localStorage.setItem("user", JSON.stringify(data.data.user));
+        secureStorage.setItem("firebaseUid", data.data.firebaseUid);
+        secureStorage.setItem("user", JSON.stringify(data.data.user));
+        
+        if (data.data.token.accessToken) {
+          secureStorage.setItem("accessToken", data.data.token.accessToken);
+        }
 
-        // Update component state
         setUser(data.data.user);
-
         console.log("Login successful!");
-        console.log("User:", data.data.user);
-
-        // Redirect to dashboard or home
-        // window.location.href = '/dashboard';
       }
-    } catch (error) {
-      console.error("Facebook login error:", error);
+    } catch (err: any) {
+      console.error("Facebook login error:", err);
 
-      // Handle specific Firebase errors
-      if (error.code === "auth/popup-closed-by-user") {
-        setError("Login cancelled. Please try again.");
-      } else if (
-        error.code === "auth/account-exists-with-different-credential"
-      ) {
-        setError(
-          "An account already exists with the same email but different sign-in credentials."
-        );
-      } else if (error.code === "auth/popup-blocked") {
-        setError(
-          "Popup was blocked by the browser. Please allow popups for this site."
-        );
-      } else {
-        setError(error.message || "Failed to login with Facebook");
-      }
+      const errorMessages: Record<string, string> = {
+        "auth/popup-closed-by-user": "Login cancelled. Please try again.",
+        "auth/popup-blocked": "Popup blocked. Please allow popups for this site.",
+        "auth/account-exists-with-different-credential": "An account already exists with this email using a different sign-in method.",
+        "auth/network-request-failed": "Network error. Please check your connection.",
+        "auth/too-many-requests": "Too many attempts. Please try again later.",
+        "auth/api-key-not-valid": "Firebase API key configuration error. Please check Firebase Console settings.",
+        "auth/unauthorized-domain": "This domain is not authorized. Please add it to Firebase Console > Authentication > Settings > Authorized domains.",
+      };
+
+      setError(errorMessages[err.code] || err.message || "Failed to login with Facebook.");
     } finally {
       setLoading(false);
     }
@@ -125,98 +175,76 @@ const FacebookAuthComponent = () => {
    * Handle Logout
    */
   const handleLogout = async () => {
+    setLoading(true);
+    
     try {
-      // Sign out from Firebase
-      await signOut(auth);
+      if (auth) {
+        await signOut(auth);
+      }
 
-      // Call backend logout endpoint
-      const accessToken = localStorage.getItem("accessToken");
+      const accessToken = secureStorage.getItem("accessToken");
       if (accessToken) {
-        await fetch(`${API_BASE_URL}/auth/logout`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${accessToken}`,
-          },
-          credentials: "include",
-          body: JSON.stringify({
-            refreshToken: localStorage.getItem("refreshToken"),
-          }),
-        });
+        try {
+          await fetch(`${API_BASE_URL}/auth/logout`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            credentials: "include",
+          });
+        } catch (e) {
+          console.error("Logout API call failed:", e);
+        }
       }
 
-      // Clear local storage
-      localStorage.removeItem("accessToken");
-      localStorage.removeItem("refreshToken");
-      localStorage.removeItem("firebaseUid");
-      localStorage.removeItem("user");
-
+      secureStorage.clear();
       setUser(null);
-      console.log("Logged out successfully");
-    } catch (error) {
-      console.error("Logout error:", error);
+      console.log("Logout successful");
+    } catch (err) {
+      console.error("Logout error:", err);
+      secureStorage.clear();
+      setUser(null);
+    } finally {
+      setLoading(false);
     }
-  };
-
-  /**
-   * Make authenticated API request
-   */
-  const makeAuthenticatedRequest = async (endpoint, options = {}) => {
-    const accessToken = localStorage.getItem("accessToken");
-
-    if (!accessToken) {
-      throw new Error("No access token found. Please login first.");
-    }
-
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
-        ...options.headers,
-      },
-      credentials: "include",
-    });
-
-    // Handle token refresh if needed
-    if (response.status === 401) {
-      // Token expired, try to refresh
-      const refreshToken = localStorage.getItem("refreshToken");
-      const refreshResponse = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({ refreshToken }),
-      });
-
-      if (refreshResponse.ok) {
-        const refreshData = await refreshResponse.json();
-        localStorage.setItem("accessToken", refreshData.data.accessToken);
-
-        // Retry original request with new token
-        return makeAuthenticatedRequest(endpoint, options);
-      } else {
-        // Refresh failed, logout user
-        handleLogout();
-        throw new Error("Session expired. Please login again.");
-      }
-    }
-
-    return response.json();
   };
 
   // ==================== UI ====================
+  if (!firebaseReady) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.card}>
+          <div style={styles.loadingContainer}>
+            <div style={styles.spinner}></div>
+            <p>Initializing Firebase...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="auth-container" style={styles.container}>
-      <div className="auth-card" style={styles.card}>
-        <h2 style={styles.title}>Facebook Authentication with Firebase</h2>
+    <div style={styles.container}>
+      <div style={styles.card}>
+        <h2 style={styles.title}>🔐 Secure Facebook Login</h2>
+        
+        <div style={styles.securityBadge}>
+          <svg style={styles.shieldIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>Firebase Auth + Secure Backend</span>
+        </div>
 
         {error && (
           <div style={styles.error}>
-            <p>{error}</p>
-            <button onClick={() => setError(null)} style={styles.closeBtn}>
+            <div style={styles.errorContent}>
+              <svg style={styles.errorIcon} viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+              </svg>
+              <p style={{margin: 0}}>{error}</p>
+            </div>
+            <button onClick={() => setError(null)} style={styles.closeBtn} aria-label="Close error">
               ×
             </button>
           </div>
@@ -224,32 +252,38 @@ const FacebookAuthComponent = () => {
 
         {!user ? (
           <div style={styles.loginSection}>
-            {/* Role Selection */}
             <div style={styles.roleSelection}>
               <label style={styles.label}>Select your role:</label>
               <div style={styles.radioGroup}>
-                <label style={styles.radioLabel}>
+                <label style={{
+                  ...styles.radioLabel,
+                  ...(selectedRole === "DRIVER" ? styles.radioLabelActive : {})
+                }}>
                   <input
                     type="radio"
                     value="DRIVER"
                     checked={selectedRole === "DRIVER"}
                     onChange={(e) => setSelectedRole(e.target.value)}
+                    style={styles.radioInput}
                   />
-                  Driver
+                  <span>🚗 Driver</span>
                 </label>
-                <label style={styles.radioLabel}>
+                <label style={{
+                  ...styles.radioLabel,
+                  ...(selectedRole === "SHIPPER" ? styles.radioLabelActive : {})
+                }}>
                   <input
                     type="radio"
                     value="SHIPPER"
                     checked={selectedRole === "SHIPPER"}
                     onChange={(e) => setSelectedRole(e.target.value)}
+                    style={styles.radioInput}
                   />
-                  Shipper
+                  <span>📦 Shipper</span>
                 </label>
               </div>
             </div>
 
-            {/* Facebook Login Button */}
             <button
               onClick={handleFacebookLogin}
               disabled={loading}
@@ -257,9 +291,13 @@ const FacebookAuthComponent = () => {
                 ...styles.fbButton,
                 ...(loading ? styles.fbButtonDisabled : {}),
               }}
+              aria-label="Continue with Facebook"
             >
               {loading ? (
-                <span>Logging in...</span>
+                <>
+                  <div style={styles.spinnerSmall}></div>
+                  Logging in...
+                </>
               ) : (
                 <>
                   <svg style={styles.fbIcon} viewBox="0 0 24 24">
@@ -272,23 +310,54 @@ const FacebookAuthComponent = () => {
                 </>
               )}
             </button>
+
+            <p style={styles.privacyNote}>
+              By continuing, you agree to our Terms of Service and Privacy Policy
+            </p>
           </div>
         ) : (
           <div style={styles.userSection}>
             <div style={styles.userInfo}>
-              <h3>Welcome, {user.name}!</h3>
-              <p>
-                <strong>Email:</strong> {user.email}
-              </p>
-              <p>
-                <strong>Role:</strong> {user.role}
-              </p>
-              <p>
-                <strong>Verified:</strong> {user.isVerified ? "Yes" : "No"}
-              </p>
+              {user.photoURL && (
+                <img
+                  src={user.photoURL}
+                  alt={`${user.name || user.displayName}'s profile`}
+                  style={styles.profileImage}
+                />
+              )}
+              <h3 style={styles.welcomeText}>Welcome back!</h3>
+              <div style={styles.userDetails}>
+                <div style={styles.detailRow}>
+                  <span style={styles.detailLabel}>Name:</span>
+                  <span style={styles.detailValue}>{user.name || user.displayName}</span>
+                </div>
+                <div style={styles.detailRow}>
+                  <span style={styles.detailLabel}>Email:</span>
+                  <span style={styles.detailValue}>{user.email}</span>
+                </div>
+                <div style={styles.detailRow}>
+                  <span style={styles.detailLabel}>Role:</span>
+                  <span style={styles.roleBadge}>{user.role}</span>
+                </div>
+                <div style={styles.detailRow}>
+                  <span style={styles.detailLabel}>Status:</span>
+                  <span style={user.isVerified ? styles.verifiedBadge : styles.unverifiedBadge}>
+                    {user.isVerified ? "✓ Verified" : "⚠ Unverified"}
+                  </span>
+                </div>
+              </div>
             </div>
-            <button onClick={handleLogout} style={styles.logoutButton}>
-              Logout
+
+            <button 
+              onClick={handleLogout} 
+              disabled={loading}
+              style={{
+                ...styles.logoutButton,
+                ...(loading ? styles.logoutButtonDisabled : {}),
+              }}
+              aria-label="Logout"
+            >
+              {loading ? "Logging out..." : "Logout"}
             </button>
           </div>
         )}
@@ -304,66 +373,123 @@ const styles = {
     justifyContent: "center",
     alignItems: "center",
     minHeight: "100vh",
-    backgroundColor: "#f5f5f5",
+    backgroundColor: "#f0f2f5",
     padding: "20px",
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   },
   card: {
     backgroundColor: "white",
-    borderRadius: "12px",
-    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
-    padding: "40px",
-    maxWidth: "400px",
+    borderRadius: "16px",
+    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1), 0 4px 16px rgba(0, 0, 0, 0.08)",
+    padding: "48px 40px",
+    maxWidth: "440px",
     width: "100%",
   },
   title: {
-    fontSize: "24px",
-    fontWeight: "600",
+    fontSize: "28px",
+    fontWeight: "700",
+    marginBottom: "12px",
+    textAlign: "center" as const,
+    color: "#1c1e21",
+  },
+  securityBadge: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "8px",
+    backgroundColor: "#e7f3ff",
+    color: "#1877f2",
+    padding: "8px 16px",
+    borderRadius: "20px",
+    fontSize: "13px",
+    fontWeight: "500",
     marginBottom: "24px",
-    textAlign: "center",
-    color: "#333",
+  },
+  shieldIcon: {
+    width: "16px",
+    height: "16px",
+  },
+  loadingContainer: {
+    display: "flex",
+    flexDirection: "column" as const,
+    alignItems: "center",
+    gap: "16px",
+    padding: "40px",
+    color: "#65676b",
   },
   error: {
-    backgroundColor: "#fee",
-    border: "1px solid #fcc",
+    backgroundColor: "#ffebe9",
+    border: "1px solid #ff6b6b",
     borderRadius: "8px",
-    padding: "12px",
+    padding: "14px 16px",
     marginBottom: "20px",
-    color: "#c33",
-    position: "relative",
+    position: "relative" as const,
+  },
+  errorContent: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "12px",
+    color: "#c92a2a",
+    paddingRight: "24px",
+  },
+  errorIcon: {
+    width: "20px",
+    height: "20px",
+    flexShrink: 0,
+    marginTop: "2px",
   },
   closeBtn: {
-    position: "absolute",
+    position: "absolute" as const,
     top: "8px",
     right: "12px",
     background: "none",
     border: "none",
-    fontSize: "20px",
+    fontSize: "24px",
     cursor: "pointer",
-    color: "#c33",
+    color: "#c92a2a",
+    lineHeight: "1",
+    padding: "4px",
   },
   loginSection: {
     display: "flex",
-    flexDirection: "column",
-    gap: "20px",
+    flexDirection: "column" as const,
+    gap: "24px",
   },
   roleSelection: {
-    marginBottom: "10px",
+    marginBottom: "4px",
   },
   label: {
     display: "block",
-    marginBottom: "10px",
-    fontWeight: "500",
-    color: "#555",
+    marginBottom: "12px",
+    fontWeight: "600",
+    color: "#1c1e21",
+    fontSize: "15px",
   },
   radioGroup: {
     display: "flex",
-    gap: "20px",
+    gap: "16px",
   },
   radioLabel: {
     display: "flex",
     alignItems: "center",
     gap: "8px",
     cursor: "pointer",
+    padding: "12px 20px",
+    border: "2px solid #e4e6eb",
+    borderRadius: "8px",
+    flex: 1,
+    transition: "all 0.2s",
+    fontSize: "15px",
+    fontWeight: "500",
+  },
+  radioLabelActive: {
+    borderColor: "#1877f2",
+    backgroundColor: "#e7f3ff",
+  },
+  radioInput: {
+    cursor: "pointer",
+    width: "18px",
+    height: "18px",
   },
   fbButton: {
     display: "flex",
@@ -374,7 +500,7 @@ const styles = {
     color: "white",
     border: "none",
     borderRadius: "8px",
-    padding: "12px 24px",
+    padding: "14px 24px",
     fontSize: "16px",
     fontWeight: "600",
     cursor: "pointer",
@@ -382,35 +508,131 @@ const styles = {
     width: "100%",
   },
   fbButtonDisabled: {
-    backgroundColor: "#ccc",
+    backgroundColor: "#8ab4f8",
     cursor: "not-allowed",
   },
   fbIcon: {
     width: "24px",
     height: "24px",
   },
+  spinner: {
+    width: "40px",
+    height: "40px",
+    border: "4px solid #e4e6eb",
+    borderTop: "4px solid #1877f2",
+    borderRadius: "50%",
+    animation: "spin 0.8s linear infinite",
+  },
+  spinnerSmall: {
+    width: "16px",
+    height: "16px",
+    border: "2px solid rgba(255, 255, 255, 0.3)",
+    borderTop: "2px solid white",
+    borderRadius: "50%",
+    animation: "spin 0.8s linear infinite",
+  },
+  privacyNote: {
+    fontSize: "12px",
+    color: "#65676b",
+    textAlign: "center" as const,
+    margin: "0",
+  },
   userSection: {
-    textAlign: "center",
+    textAlign: "center" as const,
   },
   userInfo: {
     marginBottom: "24px",
-    textAlign: "left",
-    padding: "20px",
-    backgroundColor: "#f9f9f9",
-    borderRadius: "8px",
+    padding: "24px",
+    backgroundColor: "#f7f8fa",
+    borderRadius: "12px",
+  },
+  profileImage: {
+    width: "80px",
+    height: "80px",
+    borderRadius: "50%",
+    marginBottom: "16px",
+    border: "3px solid #1877f2",
+  },
+  welcomeText: {
+    fontSize: "20px",
+    fontWeight: "600",
+    marginBottom: "20px",
+    color: "#1c1e21",
+  },
+  userDetails: {
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: "12px",
+    textAlign: "left" as const,
+  },
+  detailRow: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: "8px 0",
+    borderBottom: "1px solid #e4e6eb",
+  },
+  detailLabel: {
+    fontSize: "14px",
+    color: "#65676b",
+    fontWeight: "500",
+  },
+  detailValue: {
+    fontSize: "14px",
+    color: "#1c1e21",
+    fontWeight: "500",
+  },
+  roleBadge: {
+    backgroundColor: "#e7f3ff",
+    color: "#1877f2",
+    padding: "4px 12px",
+    borderRadius: "12px",
+    fontSize: "13px",
+    fontWeight: "600",
+  },
+  verifiedBadge: {
+    backgroundColor: "#d4edda",
+    color: "#155724",
+    padding: "4px 12px",
+    borderRadius: "12px",
+    fontSize: "13px",
+    fontWeight: "600",
+  },
+  unverifiedBadge: {
+    backgroundColor: "#fff3cd",
+    color: "#856404",
+    padding: "4px 12px",
+    borderRadius: "12px",
+    fontSize: "13px",
+    fontWeight: "600",
   },
   logoutButton: {
     backgroundColor: "#dc3545",
     color: "white",
     border: "none",
     borderRadius: "8px",
-    padding: "12px 24px",
+    padding: "14px 24px",
     fontSize: "16px",
     fontWeight: "600",
     cursor: "pointer",
-    transition: "background-color 0.2s",
     width: "100%",
+    transition: "background-color 0.2s",
+  },
+  logoutButtonDisabled: {
+    backgroundColor: "#e08d96",
+    cursor: "not-allowed",
   },
 };
 
-export default FacebookAuthComponent;
+// Add CSS animation for spinner
+const styleSheet = document.createElement("style");
+styleSheet.textContent = `
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+`;
+if (typeof document !== 'undefined') {
+  document.head.appendChild(styleSheet);
+}
+
+export default SecureFacebookAuthComponent;

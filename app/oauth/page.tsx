@@ -31,7 +31,7 @@ const GoogleLoginComponent: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  const API_BASE_URL = "http://localhost:3000"; // Your backend URL
+  const API_BASE_URL = "https://api.naqel.app";
 
   // Handle Google OAuth response
   const handleGoogleSuccess = async (credentialResponse: any) => {
