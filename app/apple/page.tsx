@@ -44,7 +44,7 @@ try {
 }
 
 // ==================== API Configuration ====================
-const API_BASE_URL = "http://localhost:3000";
+const API_BASE_URL = "https://api.naqel.app";
 
 // ==================== Secure Storage Helper ====================
 const secureStorage: {
@@ -100,7 +100,7 @@ const SecureAppleAuthComponent = () => {
   const [selectedRole, setSelectedRole] = useState<string>("DRIVER");
   const [firebaseReady, setFirebaseReady] = useState<boolean>(false);
   const [authProvider, setAuthProvider] = useState<"apple" | "google" | null>(
-    null
+    null,
   );
 
   // Check Firebase initialization and existing session
@@ -118,7 +118,7 @@ const SecureAppleAuthComponent = () => {
       }
     } else {
       setError(
-        "Firebase initialization failed. Please check your configuration."
+        "Firebase initialization failed. Please check your configuration.",
       );
     }
   }, []);
@@ -129,7 +129,7 @@ const SecureAppleAuthComponent = () => {
   const handleGoogleLogin = async () => {
     if (!auth || !googleProvider) {
       setError(
-        "Firebase is not properly initialized. Please refresh the page."
+        "Firebase is not properly initialized. Please refresh the page.",
       );
       return;
     }
@@ -157,7 +157,7 @@ const SecureAppleAuthComponent = () => {
             idToken,
             role: selectedRole,
           }),
-        }
+        },
       );
 
       const data = await response.json();
@@ -196,7 +196,9 @@ const SecureAppleAuthComponent = () => {
       };
 
       setError(
-        errorMessages[err.code] || err.message || "Failed to login with Google."
+        errorMessages[err.code] ||
+          err.message ||
+          "Failed to login with Google.",
       );
     } finally {
       setLoading(false);
@@ -209,7 +211,7 @@ const SecureAppleAuthComponent = () => {
   const handleAppleLogin = async () => {
     if (!auth || !appleProvider) {
       setError(
-        "Firebase is not properly initialized. Please refresh the page."
+        "Firebase is not properly initialized. Please refresh the page.",
       );
       return;
     }
@@ -273,7 +275,7 @@ const SecureAppleAuthComponent = () => {
       };
 
       setError(
-        errorMessages[err.code] || err.message || "Failed to login with Apple."
+        errorMessages[err.code] || err.message || "Failed to login with Apple.",
       );
     } finally {
       setLoading(false);

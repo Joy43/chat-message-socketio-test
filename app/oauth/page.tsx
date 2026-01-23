@@ -31,7 +31,7 @@ const GoogleLoginComponent: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  const API_BASE_URL = "https://api.naqel.app";
+  const API_BASE_URL = "ttps://api.naqel.app/api";
 
   // Handle Google OAuth response
   const handleGoogleSuccess = async (credentialResponse: any) => {
@@ -57,7 +57,7 @@ const GoogleLoginComponent: React.FC = () => {
         {
           id_token: idToken,
           role: selectedRole,
-        }
+        },
       );
 
       if (result.data.success) {
@@ -65,7 +65,7 @@ const GoogleLoginComponent: React.FC = () => {
         localStorage.setItem("accessToken", result.data.data.token.accessToken);
         localStorage.setItem(
           "refreshToken",
-          result.data.data.token.refreshToken
+          result.data.data.token.refreshToken,
         );
         localStorage.setItem("user", JSON.stringify(result.data.data.user));
 
@@ -78,7 +78,7 @@ const GoogleLoginComponent: React.FC = () => {
       }
     } catch (err: any) {
       setError(
-        err.response?.data?.message || "Google login failed. Please try again."
+        err.response?.data?.message || "Google login failed. Please try again.",
       );
       console.error("Google login error:", err);
     } finally {

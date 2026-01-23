@@ -35,7 +35,7 @@ try {
 }
 
 // ==================== API Configuration ====================
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.naqel.app/api;
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "ttps://api.naqel.app/api/api;
 
 // ==================== Secure Storage Helper ====================
 const secureStorage = {

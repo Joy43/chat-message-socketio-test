@@ -59,10 +59,10 @@ export default function RootLayout({ children }) {
 5. Configure OAuth consent screen if not already done
 6. Select **Web application** as application type
 7. Add authorized JavaScript origins:
-   - `http://localhost:3000` (development)
+   - `ttps://api.naqel.app/api` (development)
    - Your production domain
 8. Add authorized redirect URIs:
-   - `http://localhost:3000` (development)
+   - `ttps://api.naqel.app/api` (development)
    - Your production domain
 9. Copy the **Client ID**
 
@@ -269,7 +269,7 @@ Create `.env.local`:
 
 ```env
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id_here
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3000
+NEXT_PUBLIC_API_BASE_URL=ttps://api.naqel.app/api
 ```
 
 Update the code to use env variables:
